@@ -94,6 +94,7 @@ export const api = {
       | { kind: "delete_accounts" }
       | { kind: "migrate"; targetSpaceId: number }
   ) => invoke<Space[]>("delete_space", { id, action }),
+  reorderSpaces: (ids: number[]) => invoke<Space[]>("reorder_spaces", { ids }),
   reorderAccounts: (spaceId: number, ids: number[]) =>
     invoke<Account[]>("reorder_accounts", { spaceId, ids }),
   moveAccount: (id: number, spaceId: number) =>

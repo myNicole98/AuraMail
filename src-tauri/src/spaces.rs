@@ -285,6 +285,29 @@ pub fn delete(
     list(db)
 }
 
+pub fn reorder(db: &Database, ids: &[i64]) -> AppResult<Vec<Space>> {
+    let current = list(db)?;
+    let current_ids =
+        current.iter().map(|space| space.id).collect::<std::collections::HashSet<_>>();
+    let requested_ids = ids.iter().copied().collect::<std::collections::HashSet<_>>();
+    if current_ids != requested_ids || current_ids.len() != ids.len() {
+        return Err(AppError::Message(
+            "space order must include every space exactly once".into(),
+        ));
+    }
+    let mut conn = db.conn.lock().unwrap();
+    let tx = conn.transaction()?;
+    for (position, id) in ids.iter().enumerate() {
+        tx.execute(
+            "update spaces set position = ?1 where id = ?2",
+            params![position as i64, id],
+        )?;
+    }
+    tx.commit()?;
+    drop(conn);
+    list(db)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,6 +334,49 @@ mod tests {
             signature_on_new: true,
             space_id,
         }
+    }
+
+    #[test]
+    fn reorder_rewrites_positions_and_returns_spaces_in_new_order() {
+        let db = Database::open_memory().unwrap();
+        let default = ensure_default(&db).unwrap();
+        let first = create(&db, "One").unwrap();
+        let second = create(&db, "Two").unwrap();
+        let third = create(&db, "Three").unwrap();
+
+        let reordered = reorder(&db, &[second.id, third.id, first.id, default.id]).unwrap();
+
+        assert_eq!(
+            reordered.iter().map(|space| space.id).collect::<Vec<_>>(),
+            vec![second.id, third.id, first.id, default.id]
+        );
+        assert_eq!(
+            reordered.iter().map(|space| space.position).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3]
+        );
+        let listed = list(&db).unwrap();
+        assert_eq!(
+            listed.iter().map(|space| space.id).collect::<Vec<_>>(),
+            vec![second.id, third.id, first.id, default.id]
+        );
+    }
+
+    #[test]
+    fn reorder_rejects_incomplete_or_duplicated_id_lists() {
+        let db = Database::open_memory().unwrap();
+        let work = create(&db, "Work").unwrap();
+        let home = create(&db, "Home").unwrap();
+        let all = list(&db).unwrap();
+        let expected = all.iter().map(|space| space.id).collect::<Vec<_>>();
+
+        assert!(reorder(&db, &[work.id]).is_err());
+        assert!(reorder(&db, &[work.id, work.id, home.id, expected[2]]).is_err());
+        assert!(reorder(&db, &[work.id, home.id, expected[2], 999]).is_err());
+        // A failed reorder must leave the order untouched.
+        assert_eq!(
+            list(&db).unwrap().iter().map(|space| space.id).collect::<Vec<_>>(),
+            expected
+        );
     }
 
     #[test]

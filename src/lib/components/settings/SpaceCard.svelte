@@ -17,6 +17,8 @@
     space,
     accounts,
     active,
+    index = 0,
+    spaceCount = 1,
     selectedAccountId,
     unread = 0,
     draggedAccountId = null,
@@ -27,6 +29,7 @@
     onSelectAccount,
     onRename,
     onDelete,
+    onMoveSpace,
     onMove,
     onDragStart,
     onDragEnd,
@@ -39,6 +42,8 @@
     space: Space;
     accounts: Account[];
     active: boolean;
+    index?: number;
+    spaceCount?: number;
     selectedAccountId: number | null;
     unread?: number;
     draggedAccountId?: number | null;
@@ -49,6 +54,7 @@
     onSelectAccount: (account: Account) => void;
     onRename: () => void;
     onDelete: () => void;
+    onMoveSpace: (direction: -1 | 1) => void;
     onMove: (account: Account, direction: -1 | 1) => void;
     onDragStart: (accountId: number) => void;
     onDragEnd: () => void;
@@ -94,6 +100,26 @@
       {#if unread > 0}<span class="space-unread">{unread}</span>{/if}
     </button>
     <div class="space-actions">
+      <button
+        class="icon-btn"
+        type="button"
+        aria-label={`Move ${space.name} up`}
+        title="Move up"
+        disabled={index === 0}
+        onclick={() => onMoveSpace(-1)}
+      >
+        <ArrowUp size={13} />
+      </button>
+      <button
+        class="icon-btn"
+        type="button"
+        aria-label={`Move ${space.name} down`}
+        title="Move down"
+        disabled={index === spaceCount - 1}
+        onclick={() => onMoveSpace(1)}
+      >
+        <ArrowDown size={13} />
+      </button>
       <button
         class="icon-btn"
         type="button"

@@ -204,6 +204,7 @@ pub fn run() {
             commands::create_space,
             commands::rename_space,
             commands::delete_space,
+            commands::reorder_spaces,
             commands::reorder_accounts,
             commands::move_account,
             commands::google_oauth_status,

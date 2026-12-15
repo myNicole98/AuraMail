@@ -563,6 +563,21 @@
     }
   }
 
+  async function moveSpace(space: Space, direction: -1 | 1): Promise<void> {
+    const ordered = [...app.spaces].sort((a, b) => a.position - b.position || a.id - b.id);
+    const index = ordered.findIndex((candidate) => candidate.id === space.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    try {
+      const reordered = await api.reorderSpaces(ordered.map((candidate) => candidate.id));
+      app.spaces = reordered;
+      accountError = null;
+    } catch (error) {
+      accountError = errorMessage(error);
+    }
+  }
+
   async function moveAccount(space: Space, account: Account, direction: -1 | 1): Promise<void> {
     const accounts = app.accounts
       .filter((candidate) => candidate.space_id === space.id)
@@ -649,9 +664,11 @@
   <div class="account-layout">
     <aside class="account-rail" aria-label="Spaces">
       <div class="space-list">
-        {#each spaces as space (space.id)}
+        {#each spaces as space, spaceIndex (space.id)}
           <SpaceCard
             {space}
+            index={spaceIndex}
+            spaceCount={spaces.length}
             accounts={app.accounts
               .filter((account) => account.space_id === space.id)
               .sort((a, b) => a.position - b.position || a.id - b.id)}
@@ -675,6 +692,7 @@
             }}
             onSelectAccount={editAccount}
             onRename={() => (spaceDialog = { mode: "rename", space })}
+            onMoveSpace={(direction) => void moveSpace(space, direction)}
             onDelete={() => {
               if (app.spaces.length <= 1) {
                 accountError = "The last space cannot be deleted.";

@@ -16,6 +16,9 @@
   let trigger = $state<HTMLButtonElement | null>(null);
   let menuLeft = $state(0);
   let menuTop = $state(0);
+  const spaces = $derived(
+    [...app.spaces].sort((a, b) => a.position - b.position || a.id - b.id)
+  );
   const hasAttention = $derived(
     Object.entries(app.spaceAttention).some(
       ([id, value]) => value && Number(id) !== app.activeSpaceId
@@ -82,7 +85,7 @@
       aria-label="Spaces"
       style={`left: ${menuLeft}px; top: ${menuTop}px;`}
     >
-      {#each app.spaces as space (space.id)}
+      {#each spaces as space (space.id)}
         <button
           class="menu-item"
           class:attention={app.spaceAttention[space.id] === true}

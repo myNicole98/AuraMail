@@ -456,6 +456,11 @@ pub async fn delete_space(
 }
 
 #[tauri::command]
+pub fn reorder_spaces(state: State<'_, AppState>, ids: Vec<i64>) -> AppResult<Vec<Space>> {
+    spaces::reorder(&state.db, &ids)
+}
+
+#[tauri::command]
 pub fn reorder_accounts(
     state: State<'_, AppState>,
     space_id: i64,
