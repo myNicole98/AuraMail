@@ -308,9 +308,12 @@ export function replaceRecipientToken(
 ): string {
   const comma = value.lastIndexOf(",");
   const prefix = comma >= 0 ? `${value.slice(0, comma + 1).trimEnd()} ` : "";
-  const label = contact.name.trim()
-    ? `${contact.name.trim()} <${contact.email.trim()}>`
-    : contact.email.trim();
+  const name = contact.name.trim();
+  const email = contact.email.trim();
+  const label =
+    name && name.toLowerCase() !== email.toLowerCase()
+      ? `${name} <${email}>`
+      : email;
   return `${prefix}${label}`;
 }
 
