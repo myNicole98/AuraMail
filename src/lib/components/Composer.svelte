@@ -517,6 +517,58 @@
     return template.innerHTML;
   }
 
+  function fileUrlPath(value: string): string {
+    const trimmed = value.trim();
+    if (!trimmed.toLowerCase().startsWith("file://")) return "";
+    try {
+      const url = new URL(trimmed);
+      const path = decodeURIComponent(url.pathname);
+      // file:///C:/Users/me/image.png arrives as /C:/Users/me/image.png.
+      return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
+    } catch {
+      return "";
+    }
+  }
+
+  /// WebKit can expose a copied image only as HTML with a file:// source.
+  /// Read those bytes through the same backend path used for native drops,
+  /// then let captureImages create the inline CID upload.
+  async function captureLocalImages(html: string): Promise<string> {
+    const template = document.createElement("div");
+    template.innerHTML = html;
+    const images = Array.from(
+      template.querySelectorAll<HTMLImageElement>("img")
+    );
+    const local = images.flatMap((image) => {
+      const path = fileUrlPath(image.getAttribute("src") ?? "");
+      return path ? [{ image, path }] : [];
+    });
+    if (local.length === 0) return template.innerHTML;
+
+    const uploads: Array<AttachmentUpload | undefined> = [];
+    for (const candidate of local) {
+      try {
+        const [upload] = await api.readAttachmentPaths([candidate.path]);
+        uploads.push(upload);
+      } catch (caught) {
+        error = errorMessage(caught);
+        uploads.push(undefined);
+      }
+    }
+    local.forEach((candidate, index) => {
+      const upload = uploads[index];
+      if (!upload || !upload.mimeType.startsWith("image/")) return;
+      candidate.image.setAttribute(
+        "src",
+        `data:${upload.mimeType};base64,${upload.data}`
+      );
+      if (!candidate.image.getAttribute("alt")) {
+        candidate.image.setAttribute("alt", upload.name);
+      }
+    });
+    return template.innerHTML;
+  }
+
   async function addInlineImage(file: File) {
     if (totalBytes + file.size > MAX_BYTES) {
       error = "Attachments exceed the 25 MB limit.";
@@ -609,7 +661,12 @@
     const html = clipboard.getData("text/html");
     if (html) {
       event.preventDefault();
-      insertHtml(captureImages(sanitizeComposeHtml(html)));
+      try {
+        const local = await captureLocalImages(html);
+        insertHtml(captureImages(sanitizeComposeHtml(local)));
+      } catch (caught) {
+        error = errorMessage(caught);
+      }
     }
   }
 
